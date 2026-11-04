@@ -6,47 +6,42 @@ import { transform } from 'lightningcss';
 import { minify }    from 'terser';
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'fs';
 import { PurgeCSS }  from 'purgecss';
+import { listPages, listNavPages, applyNav } from './pages.mjs';
 
 const SITE = 'https://zaydaconstrutora.com.br';
 
+/* ── HTML — strip comentários + image-slot.js (dev-only) ── */
+const HTML_FILES = listPages();
+
+/* ── Conferências — param o build antes de publicar qualquer coisa errada.
+   Se falhar, o site continua no ar na versão anterior. ── */
+const problems = [];
+
+for (const file of listNavPages()) {
+  if (applyNav(readFileSync(file, 'utf8')) === null) {
+    problems.push(`${file}: menu não encontrado (o bloco do _nav.html foi alterado nesta página?)`);
+  }
+}
+
+const pageSlugs = HTML_FILES.map(f => f.replace(/\.html$/, ''));
+const sitemapXml = readFileSync('sitemap.xml', 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+const sitemapSlugs = [...sitemapXml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>/g)]
+  .map(([, loc]) => new URL(loc).pathname.replace(/^\/|\/$/g, '') || 'index');
+
+for (const slug of pageSlugs) {
+  if (!sitemapSlugs.includes(slug)) problems.push(`${slug}.html: página publicada que falta no sitemap.xml`);
+}
+for (const slug of sitemapSlugs) {
+  if (!pageSlugs.includes(slug)) problems.push(`${slug}: está no sitemap.xml, mas a página não é publicada`);
+}
+
+if (problems.length) {
+  console.error(`\nBuild interrompido:\n${problems.map(p => `  ✗ ${p}`).join('\n')}\n`);
+  process.exit(1);
+}
+
 mkdirSync('dist', { recursive: true });
 
-/* ── HTML — strip comentários + image-slot.js (dev-only) ── */
-const HTML_FILES = [
-  'index.html',
-  'rua-lambari.html',
-  'praia-da-lagoa.html',
-  'rua-lambari-celia.html',
-  'rua-lambari-andreia.html',
-  'rua-lambari-carla.html',
-  'vila-do-sol.html',
-  'costa-verde.html',
-  'ipanema-do-norte.html',
-  'rua-corvina.html',
-  'epitacio-pessoa.html',
-  'recanto-do-sol.html',
-  'restinga.html',
-  'empreendimentos.html',
-  'blog.html',
-  'expertise.html',
-  'carreira.html',
-  'atendimento.html',
-  'artigo-materiais.html',
-  'artigo-bem-estar.html',
-  'artigo-concreto.html',
-  'artigo-impermeabilizacao.html',
-  'artigo-luz.html',
-  'artigo-cozinha.html',
-  'artigo-metros.html',
-  'artigo-longevidade.html',
-  'artigo-giverny.html',
-  'artigo-litoral-norte.html',
-  'artigo-reflorestamento.html',
-  'artigo-autoria-colonial.html',
-  'artigo-neuroarquitetura.html',
-  'artigo-alegria-carioca.html',
-  'artigo-barra-sao-joao.html',
-];
 /* ── Pretty URLs — slugs conhecidos (todas as páginas exceto a home) ── */
 const KNOWN_SLUGS = new Set(HTML_FILES.map(f => f.replace(/\.html$/, '')).filter(s => s !== 'index'));
 
@@ -104,7 +99,7 @@ for (const file of HTML_FILES) {
   const slug = file.replace(/\.html$/, '');
   const htmlIn  = readFileSync(file, 'utf8');
   const htmlOut = toCleanUrls(
-    htmlIn
+    (slug === 'index' ? htmlIn : applyNav(htmlIn))
       .replace(/<!--[\s\S]*?-->/g, '')
       .replace(/<script src="image-slot\.js"[^>]*><\/script>/g, '')
       .replace(/\n{3,}/g, '\n\n')
@@ -162,6 +157,7 @@ const cssIn  = readFileSync('zayda-styles.css', 'utf8');
 const [purgeResult] = await new PurgeCSS().purge({
   content: [
     ...HTML_FILES.map(f => ({ raw: readFileSync(f, 'utf8'), extension: 'html' })),
+    { raw: readFileSync('_nav.html', 'utf8'), extension: 'html' },
     { raw: readFileSync('zayda-app.js', 'utf8'), extension: 'js' },
   ],
   css: [{ raw: cssIn }],

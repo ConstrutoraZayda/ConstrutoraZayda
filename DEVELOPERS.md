@@ -50,6 +50,8 @@ O mesmo `zayda-app.js` detecta em qual modo está com `IS_SPA = !!document.query
 ├── sw.js                   # Service Worker
 ├── sitemap.xml
 ├── build.mjs               # Script de build (minificação + dist/)
+├── pages.mjs               # Descobre as páginas e aplica o _nav.html (usado pelo build e pelo nav-sync)
+├── nav-sync.mjs            # Copia o _nav.html para os arquivos locais
 ├── package.json
 └── DEVELOPERS.md           # Este arquivo
 ```
@@ -231,9 +233,11 @@ Copie `rua-lambari-carla.html` (a mais recente) e ajuste:
 }
 ```
 
-### 3. Registre em `build.mjs`
+### 3. Adicione a página ao `sitemap.xml`
 
-Adicione o nome do arquivo HTML ao array `HTML_FILES`.
+Não existe lista de páginas para atualizar: todo `.html` da raiz é publicado automaticamente. O sitemap é escrito à mão por causa das imagens e títulos, e o build para com erro se faltar alguma página nele.
+
+Para deixar uma página como rascunho, comece o nome do arquivo com `_` (ex: `_casa-nova.html`). Ela não é publicada, mas continua no repositório. Lembre de tirar do `sitemap.xml` e remover os links que apontam para ela — o build só confere o sitemap, não os links.
 
 ### 4. Suba as fotos ao Cloudinary
 
@@ -252,6 +256,8 @@ O deploy acontece via **GitHub Actions** na branch `master`. O Actions executa `
 
 `image-slot.js` é um utilitário de desenvolvimento (preenche placeholders de imagem no ambiente local) e é **removido automaticamente pelo build**. Não o referencie em produção.
 
+O build também aplica o `_nav.html` em todas as páginas (exceto a home, que tem menu próprio) e **para com erro**, sem publicar nada, se não encontrar o menu em alguma página ou se o `sitemap.xml` não bater com as páginas publicadas.
+
 ### Pretty URLs
 
 Os arquivos-fonte continuam simples (`empreendimentos.html`, `blog.html`, etc.) — você edita e faz link entre eles normalmente, do jeito que sempre fez. O `build.mjs` que transforma isso em URLs limpas na hora do build:
@@ -262,7 +268,7 @@ Os arquivos-fonte continuam simples (`empreendimentos.html`, `blog.html`, etc.) 
 - A URL antiga (`dist/empreendimentos.html`) continua existindo, mas como um stub de redirecionamento (meta-refresh + `canonical` + `noindex`) para não quebrar links externos e posições já indexadas no Google — GitHub Pages não suporta redirect 301 real.
 - `index.html` é o único caso especial: fica em `dist/index.html` (raiz), sem pasta própria, porque a home já é servida em `/`.
 
-**Não escreva `href="/algo/"` manualmente no código-fonte** — continue usando `href="algo.html"` nos arquivos-fonte e no `_nav.html`. Se precisar adicionar uma página nova, basta registrá-la no `HTML_FILES` do `build.mjs` (ver seção acima) que ela entra automaticamente nesse esquema.
+**Não escreva `href="/algo/"` manualmente no código-fonte** — continue usando `href="algo.html"` nos arquivos-fonte e no `_nav.html`. Toda página nova entra automaticamente nesse esquema.
 
 ---
 
