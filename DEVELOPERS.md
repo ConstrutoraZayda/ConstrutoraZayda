@@ -6,16 +6,11 @@
 
 ## Visão Geral
 
-Site institucional da Zayda Construtora. Sem framework, sem bundler de componentes, sem dependências em runtime — HTML, CSS e JavaScript puros, hospedados no **GitHub Pages** e servidos via CDN.
+Site institucional da Zayda Construtora. Sem framework e sem dependências em runtime: HTML, CSS e JavaScript puros, hospedados no **GitHub Pages** e servidos via CDN.
 
-O projeto tem dois modos de operação que coexistem no mesmo código:
+É um site **multi-página**: cada `.html` da raiz é uma página publicada. Não existe roteamento client-side — a home já foi uma SPA, mas isso foi abandonado (veja [Navegação entre páginas](#navegação-entre-páginas)).
 
-| Modo | Arquivo | Quando acontece |
-|------|---------|-----------------|
-| **SPA** | `index.html` | Usuário navega pela home. Seções carregam sem recarregar a página. |
-| **Página standalone** | `costa-verde.html`, `ipanema-do-norte.html`, etc. | Acesso direto ou link externo para um empreendimento. |
-
-O mesmo `zayda-app.js` detecta em qual modo está com `IS_SPA = !!document.querySelector('.page')` e ajusta o comportamento accordingly.
+Para não repetir o mesmo bloco em todas as páginas, o projeto usa uma ideia parecida (de longe) com os templates do Django: **partials** — arquivos que começam com `_` — são encaixados nas páginas pelo build. Hoje existe um partial, o `_nav.html` (menu, dropdowns, menu mobile e véu de transição). Veja [Como as páginas são montadas](#como-as-páginas-são-montadas).
 
 ---
 
@@ -25,9 +20,9 @@ O mesmo `zayda-app.js` detecta em qual modo está com `IS_SPA = !!document.query
 |--------|-----------|---------|
 | Markup | HTML5 semântico | Sem dependências; controle total sobre o LCP |
 | Estilos | CSS puro (`zayda-styles.css`) + critical CSS inline | Critical CSS inline elimina FOUC; external carrega async |
-| Scripts | JavaScript ES Modules (`zayda-app.js`) | Sem build em runtime; `defer` garante que não bloqueie parse |
+| Scripts | JavaScript puro (`zayda-app.js`), carregado com `defer` | Sem build em runtime; `defer` garante que não bloqueie parse |
 | Imagens | **Cloudinary** | Transformações on-the-fly, CDN global, formato automático |
-| Build | `build.mjs` (Node.js) | Minifica CSS + JS, strip de comentários e remove `image-slot.js` |
+| Build | `build.mjs` (Node.js) | Aplica os partials, confere menu e sitemap, gera URLs limpas, remove CSS não usado (PurgeCSS) e minifica CSS (lightningcss) e JS (terser) |
 | Cache | Service Worker (`sw.js`) | Stale-while-revalidate para CSS/JS; network-first para HTML |
 | Fontes | Google Fonts (Cormorant Garamond) | Carregada async com `preload` + `onload` para não bloquear |
 
@@ -37,24 +32,81 @@ O mesmo `zayda-app.js` detecta em qual modo está com `IS_SPA = !!document.query
 
 ```
 /
-├── index.html              # Home + SPA (roteamento client-side)
-├── costa-verde.html        # Página standalone de projeto
-├── ipanema-do-norte.html   # ↑ mesma estrutura
-├── rua-lambari-carla.html  # ↑ mesma estrutura
+├── index.html                  # Home — tem menu próprio (não recebe o _nav.html)
+│
+├── empreendimentos.html        # Listagem de empreendimentos (cards + filtros)
+├── costa-verde.html            # Página de empreendimento
+├── rua-lambari-carla.html      # ↑ mesma estrutura
 ├── [outros empreendimentos].html
 │
-├── zayda-app.js            # Toda a lógica do site (SPA, galeria, nav, animações)
-├── zayda-styles.css        # Todos os estilos (exceto critical CSS inline)
-├── image-slot.js           # Utilitário de dev para preencher image-slots — NÃO vai para produção
+├── blog.html                   # Listagem do blog (Zayda Journal)
+├── artigo-luz.html             # Artigo do blog
+├── artigo-[...].html           # ↑ mesma estrutura
 │
-├── sw.js                   # Service Worker
-├── sitemap.xml
-├── build.mjs               # Script de build (minificação + dist/)
-├── pages.mjs               # Descobre as páginas e aplica o _nav.html (usado pelo build e pelo nav-sync)
-├── nav-sync.mjs            # Copia o _nav.html para os arquivos locais
+├── expertise.html              # Quem somos
+├── atendimento.html            # Contato, escritório, FAQ
+├── carreira.html               # Trabalhe conosco
+│
+├── _nav.html                   # Partial: menu de todas as páginas (exceto a home)
+│
+├── zayda-app.js                # Toda a lógica do site (menu, transições, galeria, blog, formulário)
+├── zayda-styles.css            # Todos os estilos (exceto critical CSS inline)
+├── image-slot.js               # Utilitário de dev para placeholders de imagem — NÃO vai para produção
+│
+├── sw.js                       # Service Worker
+├── sitemap.xml                 # Escrito à mão; o build confere se bate com as páginas
+├── robots.txt
+├── CNAME                       # Domínio customizado do GitHub Pages
+├── favicon.* / apple-touch-icon.png
+│
+├── pages.mjs                   # Descobre as páginas e aplica os partials (usado pelo build e pelo nav-sync)
+├── build.mjs                   # Script de build → dist/
+├── nav-sync.mjs                # Aplica o _nav.html nos arquivos locais (só para pré-visualizar)
 ├── package.json
-└── DEVELOPERS.md           # Este arquivo
+├── .github/workflows/deploy.yml
+└── DEVELOPERS.md               # Este arquivo
 ```
+
+---
+
+## Como as Páginas São Montadas
+
+### Quais arquivos viram página
+
+O `pages.mjs` lista as páginas sozinho: **todo `.html` da raiz é publicado, exceto os que começam com `_`**. Não existe lista de páginas para manter.
+
+O `_` serve para duas coisas:
+
+| Arquivo | O que é |
+|---------|---------|
+| `_nav.html` | Partial — encaixado nas páginas pelo build, nunca publicado sozinho |
+| `_casa-nova.html` | Rascunho — fica no repositório, mas não vai ao ar |
+
+### O partial `_nav.html`
+
+O menu de todas as páginas (exceto a home) vem do `_nav.html`. O `pages.mjs` procura o bloco do menu em cada página e o substitui pelo conteúdo do `_nav.html`. Isso acontece no build, então **o site publicado sempre tem o menu atual**, mesmo que o arquivo local esteja desatualizado.
+
+Para ver o menu novo ao abrir os arquivos localmente, rode depois de editar o `_nav.html`:
+
+```bash
+node nav-sync.mjs
+```
+
+**Edite o menu sempre no `_nav.html`**, nunca dentro de uma página: a edição feita na página é sobrescrita no próximo build. Se o bloco do menu for alterado a ponto de o build não reconhecê-lo, o build para com erro.
+
+### A home é uma exceção
+
+O `index.html` **não recebe o `_nav.html`** — tem menu próprio, escrito à mão. Toda mudança no menu precisa ser feita **nos dois lugares**: `_nav.html` e `index.html`. Exemplo: a legenda "Portfólio Zayda · 12 empreendimentos" existe nos dois arquivos.
+
+### O que ainda é copiado à mão
+
+Só o menu é compartilhado. Estes blocos são **cópias em cada página** e precisam ser alterados arquivo por arquivo:
+
+- o `<head>` (critical CSS inline, preloads, fontes, favicons);
+- o formulário de contato (`#modal`), presente em todas as páginas;
+- os scripts do início do `<body>` (flags de transição) e o `<script src="zayda-app.js">`.
+
+Ao mudar um desses blocos, procure-o em todos os `.html` (ex.: busca por `id="modal"`) e confira que nenhuma página ficou para trás. Esses blocos são bons candidatos para virar novos partials, no mesmo esquema do `_nav.html`.
 
 ---
 
@@ -105,6 +157,7 @@ O plano atual do Cloudinary não inclui AVIF na negociação automática do `f_a
 | Hero full-width (desktop) | `w_1200` |
 | Hero full-width (mobile) | `w_800` |
 | Galeria dinâmica (Cloudinary Resource List) | `w_1200` |
+| Capa de artigo / card do blog | `w_1200` |
 | Imagem de processo / coluna 50% em retina | `w_2000` (DPR 2×) |
 | Thumbnail / nav preview | `w_400` |
 
@@ -114,7 +167,7 @@ O plano atual do Cloudinary não inclui AVIF na negociação automática do `f_a
 
 As imagens principais de cada página usam AVIF quando disponível, com fallback seguro.
 
-### Páginas de projeto (`costa-verde.html`, etc.) — `<picture>`
+### Páginas de empreendimento (`costa-verde.html`, etc.) — `<picture>`
 
 ```html
 <picture>
@@ -159,7 +212,7 @@ O hero da home é um `background-image`. Para backgrounds, a API correta é `ima
 
 ### Preload das imagens hero
 
-Cada página standalone tem um `<link rel="preload">` no `<head>` apontando para a versão AVIF:
+Cada página de empreendimento tem um `<link rel="preload">` no `<head>` apontando para a versão AVIF:
 
 ```html
 <link rel="preload" as="image"
@@ -177,17 +230,44 @@ Isso alinha o preload com o que a maioria dos browsers (Chrome, Firefox, Safari 
 | Qualquer imagem abaixo do fold | `loading="lazy"` (nunca `fetchpriority="high"`) |
 | Imagem dentro de `display:none` | `loading="lazy"` — `display:none` **não** impede fetch eager |
 
+### `<image-slot>` é só placeholder
+
+`<image-slot>` é um placeholder usado durante o desenvolvimento, preenchido pelo `image-slot.js`. Esse script **é removido pelo build**, então em produção o slot aparece como uma área vazia. Antes de publicar, troque todo `<image-slot>` visível por um `<img>` do Cloudinary.
+
+A exceção são as capas de vídeo do blog (veja [Adicionando um Artigo](#adicionando-um-artigo-ao-blog)), em que o JS substitui o slot por um `<video>`.
+
 ---
 
 ## Galeria Dinâmica (Cloudinary Resource List)
 
-Cada empreendimento com galeria completa usa a **Cloudinary Resource List API**. O JS faz um `fetch` para:
+Cada empreendimento com galeria completa usa a **Cloudinary Resource List API**. A tag fica no `<body>` da página:
+
+```html
+<body data-cloudinary-tag="rua-wellington-borges">
+```
+
+Ao carregar a página, o `zayda-app.js` lê esse atributo e faz um `fetch` para:
 
 ```
-https://res.cloudinary.com/dovqcebdt/image/list/{cloudinaryTag}.json
+https://res.cloudinary.com/dovqcebdt/image/list/{tag}.json
 ```
 
-Onde `cloudinaryTag` é a propriedade correspondente no objeto `EMP_DATA` em `zayda-app.js`.
+As fotos aparecem na seção `#empCloudSection` (que começa escondida e só é exibida se a tag tiver imagens). Se a página tiver células estáticas com a classe `img-awaiting-cloud`, elas também são preenchidas com as fotos da tag.
+
+### Fotos fixadas no início
+
+Para escolher quais fotos aparecem primeiro na galeria, declare-as antes do `zayda-app.js` (exemplo em `rua-lambari.html`):
+
+```html
+<script>window._empPinnedImgs = [
+  'https://res.cloudinary.com/dovqcebdt/image/upload/q_auto,f_auto/v.../foto.jpg',
+  ...
+];</script>
+```
+
+As fixadas aparecem primeiro, e o restante da tag vem depois, sem repetir.
+
+### Tamanho das imagens
 
 A função `buildUrl` em `loadCloudinaryGallery()` define o tamanho de cada imagem da galeria:
 
@@ -204,71 +284,130 @@ Para que a API funcione: acesse o painel do Cloudinary → Settings → Security
 
 ## Adicionando um Novo Empreendimento
 
-### 1. Crie a página standalone
+### 1. Suba as fotos ao Cloudinary
 
-Copie `rua-lambari-carla.html` (a mais recente) e ajuste:
+Agrupe as fotos sob uma tag (ex.: `rua-nova`). A galeria dinâmica as puxa automaticamente.
+
+### 2. Crie a página
+
+Copie `rua-lambari-carla.html` e ajuste:
 - `<title>`, `<meta name="description">`, Open Graph
 - URL canônica (`<link rel="canonical">`)
+- JSON-LD do empreendimento (`RealEstateListing` e `BreadcrumbList`)
 - `<link rel="preload">` do hero (atualize o `public_id` e versão do Cloudinary)
-- Conteúdo da `<section class="emp-hero">`, `<section class="emp-specs">`, etc.
 - Hero `<picture>`: atualize os dois URLs (AVIF + fallback)
-- `data-cloudinary-tag` no `<body>` (deve corresponder à tag no Cloudinary)
+- Conteúdo da `<section class="emp-hero">`, `<section class="emp-specs">`, etc.
+- `data-cloudinary-tag` no `<body>` (deve ser a tag do passo 1)
 
-### 2. Adicione ao `EMP_DATA` em `zayda-app.js`
+Não mexa no bloco do menu — ele vem do `_nav.html`.
 
-```js
-'slug-do-empreendimento': {
-  name: 'Nome Completo',
-  label: '(12 · 2026 · Bairro)',
-  status: 'Lançamento', // ou 'Em obra', 'Pronto pra morar', 'Entregue'
-  tag: 'Descrição curta para o card.',
-  local: 'Endereço completo',
-  units: 'X apartamentos',
-  tipo: '2 quartos · 60 m²',
-  vagas: '1 vaga por unidade',
-  entrega: 'Mês AAAA',
-  price: 'A consultar',
-  cloudinaryTag: 'nome-da-tag-no-cloudinary', // deve existir no Cloudinary
-  heroImg: 'https://res.cloudinary.com/dovqcebdt/image/upload/q_auto,f_auto/v.../public_id.jpg',
-}
+### 3. Adicione o card em `empreendimentos.html`
+
+Copie um `<a class="obra">` existente e ajuste os atributos usados pelos filtros:
+
+```html
+<a class="obra r" data-status="entregue" data-emp="rua-nova"
+   data-local="Peixe Dourado I" data-tipo="2 quartos" href="rua-nova.html">
 ```
 
-### 3. Adicione a página ao `sitemap.xml`
+`data-status` aceita `lancamento`, `obra` ou `entregue` (os mesmos valores dos filtros no topo da página). No mesmo arquivo, adicione o empreendimento ao JSON-LD da listagem (`ItemList`), com a próxima `position`.
 
-Não existe lista de páginas para atualizar: todo `.html` da raiz é publicado automaticamente. O sitemap é escrito à mão por causa das imagens e títulos, e o build para com erro se faltar alguma página nele.
+### 4. Atualize o menu (se for o caso)
 
-Para deixar uma página como rascunho, comece o nome do arquivo com `_` (ex: `_casa-nova.html`). Ela não é publicada, mas continua no repositório. Lembre de tirar do `sitemap.xml` e remover os links que apontam para ela — o build só confere o sitemap, não os links.
+O dropdown de empreendimentos mostra só uma seleção, não todos. Se o novo empreendimento entrar nele, ou se o total mudar, atualize **os dois menus**:
+- `_nav.html` (depois rode `node nav-sync.mjs`);
+- o menu próprio do `index.html`.
 
-### 4. Suba as fotos ao Cloudinary
+A legenda `data-default-caption="Portfólio Zayda · N empreendimentos"` existe nos dois.
 
-Agrupe as fotos sob a tag correspondente (`cloudinaryTag`). A galeria dinâmica as puxará automaticamente.
+### 5. Adicione a página ao `sitemap.xml`
+
+O sitemap é escrito à mão por causa das imagens e títulos. Se faltar alguma página nele, o build para com erro.
+
+---
+
+## Adicionando um Artigo ao Blog
+
+### 1. Crie a página
+
+Copie o artigo mais recente (ex.: `artigo-arquitetura-democracia.html`) e ajuste título, descrição, Open Graph, canonical, JSON-LD (`BlogPosting`), capa e texto. O nome do arquivo segue o padrão `artigo-<slug>.html`.
+
+### 2. Adicione o card em `blog.html`
+
+Copie um `<a class="jn-post">` dentro de `#jnGrid`. O mais recente vai primeiro.
+
+```html
+<a class="jn-post r" href="artigo-novo.html"
+   data-excerpt="Resumo de uma ou duas frases."
+   data-cat="arquitetura">
+```
+
+`data-cat` precisa ser uma das categorias dos botões no topo da página: `arquitetura`, `tecnologia`, `mercado`, `bem-estar` ou `jardins-e-paisagismo`. O `data-excerpt` aparece quando o artigo é o destaque do dia (escolhido automaticamente, em rodízio).
+
+Use um `<img>` do Cloudinary na imagem do card, não um `<image-slot>` (veja [`<image-slot>` é só placeholder](#image-slot-é-só-placeholder)).
+
+### 3. Destaque na home (opcional)
+
+A seção do Zayda Journal na home mostra uma seleção de artigos, escolhida à mão no `index.html`. Novos artigos **não entram nela sozinhos**.
+
+### 4. Adicione ao `sitemap.xml`
+
+Mesma regra dos empreendimentos: sem isso, o build para.
+
+### Capa em vídeo (opcional)
+
+Para usar vídeo como capa, suba o vídeo ao Cloudinary com uma tag e registre-o no fim do `zayda-app.js`:
+
+```js
+initBlogVideoCover('blog-video-tag', 'slot-blog-novo', 'slot-artigo-novo');
+```
+
+Os dois últimos argumentos são os `id` dos `<image-slot>` do card (em `blog.html`) e da capa (no artigo). O JS troca os slots pelo vídeo. Enquanto a tag não tiver vídeo, o slot continua lá, então dá para configurar antes de o vídeo existir.
 
 ---
 
 ## Build & Deploy
 
 ```bash
-npm install          # instala lightningcss e terser (devDependencies)
-npm run build        # gera dist/ com CSS/JS minificados e HTML sem comentários
+npm install          # instala lightningcss, purgecss e terser (devDependencies)
+npm run build        # gera dist/
 ```
 
-O deploy acontece via **GitHub Actions** na branch `master`. O Actions executa `npm run build` e publica `dist/` no GitHub Pages. **Nunca edite `dist/` manualmente** — ela é gerada automaticamente.
+O deploy acontece via **GitHub Actions** a cada push na branch `master`: o Actions executa o build e publica `dist/` no GitHub Pages. **Nunca edite `dist/` manualmente** — ela é gerada a cada build (e está no `.gitignore`).
 
-`image-slot.js` é um utilitário de desenvolvimento (preenche placeholders de imagem no ambiente local) e é **removido automaticamente pelo build**. Não o referencie em produção.
+### O que o build faz
 
-O build também aplica o `_nav.html` em todas as páginas (exceto a home, que tem menu próprio) e **para com erro**, sem publicar nada, se não encontrar o menu em alguma página ou se o `sitemap.xml` não bater com as páginas publicadas.
+1. **Confere** que toda página tem o bloco do menu e que o `sitemap.xml` bate com as páginas publicadas. Se algo falhar, **para com erro e não publica nada** — o site continua no ar na versão anterior.
+2. Aplica o `_nav.html` em todas as páginas, exceto a home.
+3. Remove comentários HTML e a tag do `image-slot.js`.
+4. Gera as URLs limpas (veja abaixo).
+5. Injeta uma versão nova no `sw.js`.
+6. Remove o CSS não usado (PurgeCSS) e minifica CSS e JS.
+7. Copia `sitemap.xml`, `robots.txt`, `CNAME` e favicons, e cria o `.nojekyll` (sem ele, o GitHub Pages ignoraria arquivos com `_`).
+
+Rode `npm run build` antes de dar push para ver os erros localmente.
 
 ### Pretty URLs
 
-Os arquivos-fonte continuam simples (`empreendimentos.html`, `blog.html`, etc.) — você edita e faz link entre eles normalmente, do jeito que sempre fez. O `build.mjs` que transforma isso em URLs limpas na hora do build:
+Os arquivos-fonte continuam simples (`empreendimentos.html`, `blog.html`, etc.) — você edita e faz link entre eles normalmente. O `build.mjs` transforma isso em URLs limpas na hora do build:
 
 - `empreendimentos.html` → `dist/empreendimentos/index.html`, servido em `/empreendimentos/`.
-- Todo `href="algo.html"` nas páginas (inclusive as sincronizadas via `_nav.html`) é reescrito para `href="/algo/"` automaticamente.
+- Todo `href="algo.html"` nas páginas (inclusive no `_nav.html`) é reescrito para `href="/algo/"`.
 - `<link rel="canonical">`, `og:url` e URLs absolutas em JSON-LD são corrigidas para `https://zaydaconstrutora.com.br/algo/`.
 - A URL antiga (`dist/empreendimentos.html`) continua existindo, mas como um stub de redirecionamento (meta-refresh + `canonical` + `noindex`) para não quebrar links externos e posições já indexadas no Google — GitHub Pages não suporta redirect 301 real.
-- `index.html` é o único caso especial: fica em `dist/index.html` (raiz), sem pasta própria, porque a home já é servida em `/`.
+- `index.html` é o único caso especial: fica em `dist/index.html` (raiz), porque a home já é servida em `/`.
 
-**Não escreva `href="/algo/"` manualmente no código-fonte** — continue usando `href="algo.html"` nos arquivos-fonte e no `_nav.html`. Toda página nova entra automaticamente nesse esquema.
+**Não escreva `href="/algo/"` manualmente no código-fonte** — continue usando `href="algo.html"`. Toda página nova entra automaticamente nesse esquema.
+
+### Renomeando uma página
+
+Ao renomear uma página, adicione o par antigo → novo em `LEGACY_SLUGS`, no `build.mjs`:
+
+```js
+const LEGACY_SLUGS = { sobre: 'expertise' };
+```
+
+O build cria redirecionamentos de `/sobre/` e `/sobre.html` para `/expertise/`, preservando links e posição no Google. Lembre também de atualizar o `sitemap.xml` e os links que apontavam para o nome antigo — o build confere o sitemap, mas não os links.
 
 ---
 
@@ -282,19 +421,20 @@ Estratégia por tipo de recurso:
 | CSS, JS, fontes | Stale-while-revalidate | Responde do cache imediatamente; atualiza em background |
 | Imagens Cloudinary | Não interceptado (origem externa) | O Cloudinary tem CDN própria com headers de cache longos |
 
-Se você fizer uma alteração crítica em CSS ou JS e precisar que os usuários recebam imediatamente, incremente a versão do cache em `sw.js`:
-
-```js
-const CACHE = 'zayda-v2'; // era v1
-```
+A versão do cache é trocada **automaticamente a cada build**: o `build.mjs` substitui `'zayda-v1'` no `sw.js` por `zayda-<timestamp>`. Não é preciso mudar a versão à mão — mas **não altere a string `'zayda-v1'` no `sw.js`**, senão o build deixa de encontrá-la e o cache para de ser renovado.
 
 ---
 
-## SPA — Roteamento Client-Side
+## Navegação Entre Páginas
 
-A home usa roteamento client-side baseado em `data-route` e `hash`. Cada seção é um `.page` com um `id`. O JS em `zayda-app.js` intercepta cliques em `[data-link]`, mostra/esconde `.page`s e atualiza o hash da URL.
+O site é multi-página, mas a troca de página tem uma transição:
 
-A transição entre a home e as páginas standalone usa um **veil** (elemento `#veil`) que anima cobrindo a tela antes do `window.location.href` ser alterado, dando a impressão de transição fluida mesmo trocando de documento HTML.
+- O `zayda-app.js` intercepta cliques em links internos. Antes de trocar de página, um **véu** (`#veil`, definido no `_nav.html`) desce cobrindo a tela; depois o browser navega normalmente.
+- A página de destino lê a flag `zayda-incoming-trans` no `sessionStorage` (script no início do `<body>`) e começa coberta, revelando o conteúdo ao carregar.
+- Links com `data-link` (ex.: o logo) voltam para a home sem o véu e pulam a animação de entrada da home (flag `zayda-skip-intro`).
+- Links externos, `mailto:`, `tel:`, âncoras (`#`) e `target="_blank"` não são interceptados.
+
+> **Resquício da SPA:** o `zayda-app.js` ainda tem a constante `IS_SPA` e alguns `if (IS_SPA)`. Ela é sempre `false` (nenhuma página tem `.page`). Pode ser removida numa limpeza; não crie código novo que dependa dela.
 
 ---
 
@@ -323,6 +463,12 @@ Sem largura definida, o Cloudinary entrega a imagem em resolução original. Com
 **Usar `<image>` em vez de `<img>`**
 `<image>` não é um elemento HTML válido. O browser ignora e a foto não aparece.
 
+**Editar o menu dentro de uma página**
+O build substitui o menu pelo `_nav.html`, e a edição se perde. Edite o `_nav.html` — e, se for o caso, o menu da home no `index.html`.
+
+**Publicar com `<image-slot>` no lugar de foto**
+O `image-slot.js` não vai para produção; o slot aparece vazio no site.
+
 ---
 
 ## Contas & Acessos
@@ -330,9 +476,9 @@ Sem largura definida, o Cloudinary entrega a imagem em resolução original. Com
 | Serviço | Onde fica |
 |---------|-----------|
 | Cloudinary | `res.cloudinary.com/dovqcebdt` — credenciais com o time |
-| GitHub Pages | Repositório `ConstrutoraZayda` — branch `master` → `dist/` |
+| GitHub Pages | Repositório `ConstrutoraZayda` — branch `master` → `dist/` (via Actions) |
 | Google Analytics / Search Console | Vinculado ao domínio `zaydaconstrutora.com.br` (ver `CNAME`) |
 
 ---
 
-*Última atualização: 07 Julho 2026*
+*Última atualização: 26 Novembro 2026*
