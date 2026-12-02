@@ -1197,7 +1197,6 @@ function initBlogVideoCover(tag, cardSlotId, coverSlotId) {
 }
 
 initBlogVideoCover('blog-video-mit', 'slot-blog-concreto', 'slot-artigo-concreto');
-initBlogVideoCover('blog-video-neuroarquitetura', 'slot-blog-neuroarquitetura', 'slot-artigo-neuroarquitetura');
 /* Vídeo de capa "Alegria Carioca" — public_id fixo (Cloudinary), sem tag
    associada ainda. installVideoCover() precisa que dailyCard/renderBlogFeatured
    já existam, por isso é chamado mais abaixo, depois da rotação diária. */
