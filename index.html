@@ -32,9 +32,6 @@
 <style>
 :root{--font-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;--font-serif:"Apple New York","New York",ui-serif,"Iowan Old Style","Apple Garamond",Georgia,"Times New Roman",serif;--font-mono:ui-monospace,"SF Mono","Menlo",monospace;--bg:#FFFFFF;--ink:#0C140E;--mid:#647063;--line:rgba(12,20,14,.12);--accent:#46E055}
 *{box-sizing:border-box;margin:0;padding:0}html,body{background:var(--bg);color:var(--ink)}
-/* Espelha o body do zayda-styles.css: sem isso o texto do hero nasce com line-height
-   "normal" e cresce para 1.5 quando o stylesheet carrega — o bloco centralizado pula (CLS) */
-html{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}body{font-family:var(--font-sans);font-size:15px;line-height:1.5;font-weight:400;letter-spacing:-.005em}
 /* scrollbar-gutter: stable previne CLS no desktop quando o scrollbar aparece/some */
 html{scrollbar-gutter:stable}
 footer{display:none}body[data-route="inicio"] footer{display:block}
@@ -66,7 +63,7 @@ html.skip-intro .transition-veil{transform:translateY(0);transition:none}
 }
 }
 /* Fallback calibrado para Cormorant Garamond — elimina CLS no swap de fonte */
-@font-face{font-family:'cormorant-fallback';src:local('Georgia'),local('Noto Serif');font-style:italic;font-weight:400;ascent-override:116%;descent-override:36%;line-gap-override:0%;size-adjust:79.7%}
+@font-face{font-family:'cormorant-fallback';src:local('Georgia'),local('Noto Serif');font-style:italic;font-weight:400;ascent-override:88%;descent-override:22%;line-gap-override:0%;size-adjust:94%}
 /* Critical layout do hero — garante que o primeiro render já é idêntico ao estado pós-CSS-externo,
    eliminando os dois eventos de CLS causados por: (1) meta elementos saindo do fluxo flex,
    (2) tamanho de fonte mudando de browser-default para clamp() quando zayda-styles.css carrega */
