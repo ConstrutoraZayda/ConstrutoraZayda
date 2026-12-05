@@ -653,10 +653,10 @@ html.entering .transition-veil { transform: translateY(0); transition: none; }
   src: local('Georgia'), local('Noto Serif');
   font-style: italic;
   font-weight: 400;
-  ascent-override: 88%;
-  descent-override: 22%;
+  ascent-override: 116%;
+  descent-override: 36%;
   line-gap-override: 0%;
-  size-adjust: 94%;
+  size-adjust: 79.7%;   /* medido: mesma largura e mesma caixa da Cormorant */
 }
 .hero-tagline-serif {
   /* Google Fonts: Cormorant Garamond italic; fallback calibrado evita CLS no swap */
