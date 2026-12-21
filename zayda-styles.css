@@ -3651,6 +3651,94 @@ footer.page-hidden { display: none; }
   color: var(--mid);
 }
 
+/* ── Tabela comparativa ────────────────────────────────────── */
+.art-table-wrap { margin: 0 0 2em; }
+.art-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(13px, 1.3vw, 15px);
+  line-height: 1.5;
+}
+.art-table th,
+.art-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 14px 16px 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.art-table thead th {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mid);
+  border-bottom-color: var(--ink);
+}
+.art-table tbody th {
+  font-family: var(--font-serif);
+  font-size: clamp(16px, 1.6vw, 19px);
+  font-weight: 400;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .art-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .art-table, .art-table tbody, .art-table tr, .art-table th, .art-table td { display: block; width: 100%; }
+  .art-table tr { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .art-table th, .art-table td { padding: 0 0 8px; border: none; }
+  .art-table tbody th { font-size: 20px; }
+  .art-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--mid);
+  }
+}
+
+/* ── "Você sabia?" ─────────────────────────────────────────── */
+.art-fact {
+  background: var(--bg-2);
+  border-radius: 6px;
+  padding: clamp(20px, 2.5vw, 28px) clamp(20px, 2.5vw, 32px);
+  margin: 2em 0 0;
+}
+.art-fact .art-fact-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mid);
+  margin: 0 0 10px;
+}
+.art-fact p:last-child { margin-bottom: 0; font-size: clamp(14px, 1.4vw, 16px); line-height: 1.7; }
+
+/* ── Checklist ─────────────────────────────────────────────── */
+.art-check {
+  list-style: none;
+  margin: 0 0 2em;
+  padding: 0;
+}
+.art-check li {
+  position: relative;
+  padding: 0 0 0 36px;
+  margin-bottom: 1.1em;
+  font-size: clamp(15px, 1.5vw, 18px);
+  line-height: 1.7;
+}
+.art-check li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.35em;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+}
+
 /* ── CTA ────────────────────────────────────────────────────── */
 .art-cta {
   border-top: 1px solid var(--line);
